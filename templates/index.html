@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Explorer & Tweet Dashboard</title>
+    <!-- Google Fonts: Inter and Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-database animate-pulse"></i>
+                    <i class="fa-solid fa-sparkles spark-badge"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>BigQuery <span>Release Hub</span></h1>
+                    <p>Track updates & share insight in one click</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="refresh-btn" class="btn btn-primary" title="Force refresh feed from Google Cloud">
+                    <span class="btn-icon"><i class="fa-solid fa-arrows-rotate"></i></span>
+                    <span class="btn-text">Refresh Feed</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="dashboard-layout">
+            <!-- Left Panel: Release Notes Feed -->
+            <section class="feed-section">
+                <!-- Search and Filters Bar -->
+                <div class="filter-bar">
+                    <div class="search-wrapper">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="search-input" placeholder="Search features, tools, fixes...">
+                    </div>
+                    <div class="filters-wrapper">
+                        <span class="filter-label">Filter by type:</span>
+                        <div class="filter-tags" id="type-filters">
+                            <button class="filter-tag active" data-type="all">All</button>
+                            <button class="filter-tag" data-type="Feature">Features</button>
+                            <button class="filter-tag" data-type="Announcement">Announcements</button>
+                            <button class="filter-tag" data-type="Issue">Issues</button>
+                            <button class="filter-tag" data-type="Deprecated">Deprecations</button>
+                            <button class="filter-tag" data-type="Changed">Changes</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feed Header / Stats -->
+                <div class="feed-status">
+                    <div class="status-info">
+                        <span id="items-count-badge" class="count-badge">0 items</span>
+                        <span id="last-updated-text" class="timestamp-text">Checking for updates...</span>
+                    </div>
+                    <div class="feed-views">
+                        <span class="view-label">Order:</span>
+                        <select id="sort-select" class="sort-dropdown">
+                            <option value="newest">Newest First</option>
+                            <option value="oldest">Oldest First</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Spinner / Loading Area -->
+                <div id="loader" class="loader-container">
+                    <div class="spinner-outer">
+                        <div class="spinner-inner"></div>
+                    </div>
+                    <p class="loader-message">Parsing BigQuery Feed XML...</p>
+                </div>
+
+                <!-- Release Notes Cards Container -->
+                <div id="release-notes-container" class="cards-container hidden">
+                    <!-- Cards will be injected by JavaScript -->
+                </div>
+                
+                <!-- Empty State -->
+                <div id="empty-state" class="empty-state hidden">
+                    <i class="fa-solid fa-folder-open empty-icon"></i>
+                    <h3>No release notes match your search</h3>
+                    <p>Try adjusting your keyword filter or clearing the search box.</p>
+                    <button id="clear-search-btn" class="btn btn-secondary">Reset Search</button>
+                </div>
+            </section>
+
+            <!-- Right Panel: Tweet Composer -->
+            <section class="composer-section">
+                <div class="composer-card sticky-sidebar">
+                    <div class="composer-header">
+                        <h2><i class="fa-brands fa-x-twitter"></i> Tweet Composer</h2>
+                        <p>Select a release note card on the left to prepare a tweet</p>
+                    </div>
+
+                    <!-- Composer Body -->
+                    <div class="composer-body">
+                        <!-- Select Item Prompt -->
+                        <div id="select-prompt" class="select-prompt">
+                            <div class="prompt-graphic">
+                                <i class="fa-solid fa-arrow-pointer animate-bounce-slow"></i>
+                                <i class="fa-brands fa-x-twitter hover-scale"></i>
+                            </div>
+                            <h3>No Release Note Selected</h3>
+                            <p>Click on any release note card on the left to instantly extract and format it as a shareable tweet.</p>
+                        </div>
+
+                        <!-- Composer Active Form -->
+                        <div id="composer-form" class="composer-form hidden">
+                            <!-- Selected Item Brief -->
+                            <div class="selected-brief">
+                                <span id="composer-item-badge" class="badge">FEATURE</span>
+                                <span id="composer-item-date" class="brief-date">June 17, 2026</span>
+                                <p id="composer-item-title" class="brief-text">Autonomous embedding generation tables.</p>
+                            </div>
+
+                            <!-- Tweet Tone & Templates -->
+                            <div class="composer-options-group">
+                                <label class="section-label">Tweet Style Template</label>
+                                <div class="style-selector">
+                                    <button class="style-btn active" data-style="feature">
+                                        <span class="style-icon">🚀</span>
+                                        <span class="style-name">Feature</span>
+                                    </button>
+                                    <button class="style-btn" data-style="announcement">
+                                        <span class="style-icon">📣</span>
+                                        <span class="style-name">Casual</span>
+                                    </button>
+                                    <button class="style-btn" data-style="hype">
+                                        <span class="style-icon">🔥</span>
+                                        <span class="style-name">Hype</span>
+                                    </button>
+                                    <button class="style-btn" data-style="short">
+                                        <span class="style-icon">⚡</span>
+                                        <span class="style-name">Minimal</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Hashtag Selector -->
+                            <div class="composer-options-group">
+                                <label class="section-label">Hashtags</label>
+                                <div class="tags-checkboxes">
+                                    <label class="tag-checkbox-label">
+                                        <input type="checkbox" class="hashtag-cb" value="#BigQuery" checked>
+                                        <span>#BigQuery</span>
+                                    </label>
+                                    <label class="tag-checkbox-label">
+                                        <input type="checkbox" class="hashtag-cb" value="#GoogleCloud" checked>
+                                        <span>#GoogleCloud</span>
+                                    </label>
+                                    <label class="tag-checkbox-label">
+                                        <input type="checkbox" class="hashtag-cb" value="#GCP" checked>
+                                        <span>#GCP</span>
+                                    </label>
+                                    <label class="tag-checkbox-label">
+                                        <input type="checkbox" class="hashtag-cb" value="#DataEngineering">
+                                        <span>#DataEng</span>
+                                    </label>
+                                    <label class="tag-checkbox-label">
+                                        <input type="checkbox" class="hashtag-cb" value="#AI">
+                                        <span>#AI</span>
+                                    </label>
+                                    <label class="tag-checkbox-label">
+                                        <input type="checkbox" class="hashtag-cb" value="#Gemini">
+                                        <span>#Gemini</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Tweet Editor Area -->
+                            <div class="tweet-textarea-wrapper">
+                                <label for="tweet-text" class="section-label">Draft Tweet</label>
+                                <textarea id="tweet-text" rows="6" placeholder="Select an item to auto-generate tweet..."></textarea>
+                                
+                                <div class="textarea-footer">
+                                    <!-- Progress Circle / Indicator -->
+                                    <div class="char-count-container">
+                                        <svg class="progress-ring" width="30" height="30">
+                                            <circle class="progress-ring__background" stroke="#2a3042" stroke-width="3" fill="transparent" r="12" cx="15" cy="15"/>
+                                            <circle id="char-progress-bar" class="progress-ring__circle" stroke="#00d2ff" stroke-width="3" fill="transparent" r="12" cx="15" cy="15"/>
+                                        </svg>
+                                        <span id="char-count" class="char-count">0</span>
+                                        <span class="char-max">/ 280</span>
+                                    </div>
+                                    <span id="char-warning" class="char-warning hidden">Exceeds 280-char limit!</span>
+                                </div>
+                            </div>
+
+                            <!-- Composer Actions -->
+                            <div class="composer-actions">
+                                <button id="copy-tweet-btn" class="btn btn-secondary" title="Copy tweet content to clipboard">
+                                    <i class="fa-regular fa-copy"></i> Copy Content
+                                </button>
+                                <a id="post-tweet-btn" class="btn btn-twitter" href="#" target="_blank" title="Post draft on X / Twitter">
+                                    <i class="fa-brands fa-x-twitter"></i> Post to X
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden">
+        <i class="fa-solid fa-circle-check toast-icon"></i>
+        <span id="toast-message">Copied to clipboard!</span>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
